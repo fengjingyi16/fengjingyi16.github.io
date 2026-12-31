@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="静态复刻的 Steam 商店首页，仅用于学习与展示。">
+<meta name="theme-color" content="#171a21">
+<title>Steam 商店 - 欢迎来到 Steam</title>
+<link rel="icon" href="https://store.akamai.steamstatic.com/favicon.ico">
+<style>
+/* =========================================================
+   Steam 商店首页 · 静态复刻
+   整体思路：
+   1. 用 CSS 变量集中管理配色（--bg / --text / --blue 等）
+   2. 布局全部用 flex / grid，不依赖浮动
+   3. 响应式断点：1240 / 1100 / 980 / 734 / 420
+   4. 图片统一用 object-fit: cover 裁切，避免变形
+   ========================================================= */
+
+/* ---------- 全局变量：改配色只改这里 ---------- */
+:root{
+  --bg:#171a21;          /* 最外层深色底 */
+  --bg2:#1b2838;         /* 主体蓝灰底 */
+  --panel:#16202d;       /* 面板底色 */
+  --panel2:#1f3044;      /* 次级面板 */
+  --line:#2a3f55;        /* 分割线 / 边框 */
+  --text:#c7d5e0;        /* 主文字 */
+  --muted:#8f98a0;       /* 次要文字 */
+  --faint:#6b7a88;       /* 更弱的文字 */
+  --blue:#66c0f4;        /* Steam 品牌蓝（链接） */
+  --bright:#1a9fff;      /* 高亮蓝（按钮） */
+  --discount:#4c6b22;    /* 折扣标签绿底 */
+  --price:#beee11;       /* 折扣价黄绿 */
+  --container:1200px;    /* 内容最大宽度 */
+}
+
+/* ---------- 基础重置 ---------- */
+*{box-sizing:border-box}                 /* 统一盒模型，宽度含 padding/border */
+html{background:#171a21}
+body{
+  margin:0;
+  color:var(--text);
+  font-family:"Motiva Sans","Noto Sans SC","Microsoft YaHei",Arial,sans-serif;
+  font-size:14px;
+  line-height:1.45;
+  /* 页面顶部蓝灰 → 底部深色的长渐变，模拟 Steam 原站氛围 */
+  background:linear-gradient(180deg,#1b2838 0,#1b2838 620px,#1a2533 1100px,#171a21 1800px,#171a21 100%);
+  -webkit-font-smoothing:antialiased;
+}
+img{max-width:100%}                      /* 图片不溢出容器 */
+a{color:var(--blue);text-decoration:none}
+a:hover{color:#fff}
+button{font-family:inherit}              /* 按钮继承字体，避免系统默认字体 */
+.wrap{width:min(var(--container),calc(100% - 48px));margin:0 auto} /* 居中容器，两侧留 24px */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0} /* 仅屏幕阅读器可见 */
+
+/* ---------- 顶部全局导航（黑底，104px 高） ---------- */
+.site-header{background:#171a21;height:104px;position:relative;z-index:15}
+.header-inner{height:100%;display:flex;align-items:center;position:relative}
+.logo{display:block;flex:none}
+.logo img{display:block;width:176px;height:auto;filter:none}
+.main-nav{display:flex;align-items:center;gap:24px;margin-left:24px;font-size:14px}
+.main-nav a{color:#b8b6b4;letter-spacing:.2px}
+.main-nav a:hover{color:#fff}
+.main-nav a.is-active{color:var(--blue)}  /* 当前页高亮 */
+
+/* 右上角操作区：安装 / 登录 / 语言，绝对定位到右侧 */
+.top-actions{position:absolute;right:0;top:8px;display:flex;align-items:center;gap:12px;font-size:12px;color:#b8b6b4}
+.install{display:inline-flex;align-items:center;gap:6px;background:#5c7e10;color:#e3f0c0!important;padding:4px 10px;border-radius:2px;font-size:12px;line-height:16px}
+.install:hover{background:#6b8f16;color:#fff!important}
+.install svg{width:13px;height:13px;display:block;fill:#dfeac0}
+.top-actions .sep{color:#3c4652}
+/* 语言链接右侧的小三角，用伪元素画，避免多余标签 */
+.lang{display:inline-flex;align-items:center;gap:4px;color:#b8b6b4}
+.lang:after{content:"";width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid #8f98a0}
+
+/* ---------- 商店二级导航（蓝灰底，61px 高） ---------- */
+.store-bar{background:#1b2838;height:61px;border-bottom:1px solid rgba(0,0,0,.18)}
+.store-bar .wrap{height:100%;display:flex;align-items:center;gap:20px}
+.store-nav{display:flex;align-items:center;gap:26px;font-size:14px;white-space:nowrap}
+.store-nav a{color:#b8b6b4;display:inline-flex;align-items:center;gap:5px}
+.store-nav a:hover{color:#fff}
+/* 带下拉菜单的导航项：右侧小三角 */
+.store-nav a.has-menu:after{content:"";width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid #7d8a94;margin-top:2px}
+
+/* 搜索框：左侧输入 + 右侧蓝色按钮，整体圆角 3px */
+.search{display:flex;margin-left:auto;width:480px;max-width:48%;height:34px;background:#316282;border-radius:3px;overflow:hidden}
+.search input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:#fff;font-size:13px;padding:0 10px;font-family:inherit}
+.search input::placeholder{color:#9fb1bd;opacity:1}
+.search button{width:42px;border:0;background:linear-gradient(180deg,#3a9dd2,#1a9fff);display:grid;place-items:center;cursor:pointer;padding:0}
+.search button:hover{background:linear-gradient(180deg,#4bb0e6,#28a9ff)}
+.search svg{width:17px;height:17px;fill:#fff;display:block}
+
+/* ---------- 通用区块组件 ---------- */
+main{display:block;padding-bottom:1px}
+.section{padding-top:26px}
+/* 区块标题行：左侧标题，右侧操作按钮 */
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:8px;min-height:30px}
+.section-head h2{font-size:24px;line-height:1.2;font-weight:700;color:#fff;margin:0;letter-spacing:.2px}
+.section-head h2 small{font-size:14px;font-weight:400;color:var(--muted);margin-left:4px}
+.headlink{font-size:12px;color:#b8b6b4;background:#2a3f55;padding:5px 10px;border-radius:2px;line-height:1}
+.headlink:hover{background:#3a5670;color:#fff}
+
+/* 「发送礼物卡」按钮：渐变蓝底 + 图标 */
+.gift{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(90deg,#3d6f8e,#2f5c7c);border:1px solid #4d82a5;color:#d9efff;font-size:13px;padding:7px 12px;border-radius:2px;line-height:1}
+.gift:hover{color:#fff;background:linear-gradient(90deg,#4a83a6,#397095)}
+.gift svg{width:17px;height:17px;fill:currentColor;display:block}
+.section-note{font-size:12px;color:var(--muted);margin:-6px 0 12px}
+
+/* ---------- Hero 区（左侧大图 + 右侧信息栏） ---------- */
+.feature{position:relative;padding-top:6px}
+/* 主容器：grid 两列，右侧固定 342px，整体高 470px */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 342px;height:470px;background:#16202d;overflow:hidden;border-radius:2px}
+.hero-art{position:relative;overflow:hidden;min-width:0;background:#0c131b}
+/* 大图绝对定位铺满，object-fit:cover 裁切不拉伸 */
+.hero-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* 大图上的横向渐变遮罩，让左右边缘略暗，突出中间 */
+.hero-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.10),transparent 30%,transparent 75%,rgba(0,0,0,.18));pointer-events:none}
+
+/* 右侧信息栏：纵向 flex，标题 → 评测 → 截图 → 排名 → 价格 */
+.hero-info{background:#1b2838;padding:16px 16px 12px;display:flex;flex-direction:column;min-width:0}
+.hero-info h3{font-size:24px;line-height:1.25;font-weight:400;color:#fff;margin:0 0 5px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-review{font-size:13px;color:var(--muted);margin:0 0 12px}
+/* 截图：2×2 网格，每张 16:9 */
+.hero-shots{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hero-shots img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1219;opacity:.92}
+.hero-shots img:hover{opacity:1}
+/* 热销排名：左侧柱状图图标，右侧两行文字 */
+.hero-rank{margin-top:32px;padding-top:0;display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:var(--text)}
+.hero-rank svg{width:34px;height:30px;flex:none;fill:#a4d007}
+.hero-rank b{display:block;font-weight:400;color:#a4d007;font-size:13px}
+.hero-rank span{color:#8f98a0}
+/* 价格贴右下角：margin-top:auto 把它推到 flex 容器底部 */
+.hero-price{align-self:flex-end;background:#000;color:#fff;font-size:14px;padding:5px 10px;margin-top:auto;line-height:1.3;border-radius:2px}
+.hero-price small{font-size:12px;color:#b8b6b4}
+
+/* 轮播指示点：小短横，当前项白色 */
+.dots{display:flex;justify-content:center;align-items:center;gap:5px;height:18px;margin-top:6px}
+.dots i{display:block;width:8px;height:3px;background:#4e677d;border-radius:1px}
+.dots i.on{background:#fff}
+
+/* 左右切换箭头：用伪元素画折角，旋转 45°/225° 得到左右箭头 */
+.hero-arrow{position:absolute;top:206px;width:52px;height:90px;background:none;border:0;cursor:pointer;z-index:4;opacity:.72}
+.hero-arrow:hover{opacity:1}
+.hero-arrow:before{content:"";display:block;width:28px;height:28px;border-left:4px solid #e9f4fb;border-bottom:4px solid #e9f4fb}
+.hero-arrow.prev{left:max(8px,calc(50% - 666px));transform:rotate(45deg)}
+.hero-arrow.next{right:max(8px,calc(50% - 666px));transform:rotate(225deg)}
+.hero-arrow.prev:before{margin-left:8px}
+.hero-arrow.next:before{margin-left:14px}
+
+/* 两侧「幽灵图」：只在 ≥1400px 宽时显示，营造大屏氛围 */
+.hero-ghost{position:absolute;top:36px;height:470px;width:calc((100vw - 1200px)/2 - 60px);overflow:hidden;opacity:.34;filter:brightness(.5) saturate(.8) blur(.4px);pointer-events:none;display:none}
+.hero-ghost img{width:100%;height:100%;object-fit:cover}
+.hero-ghost--l{left:0}
+.hero-ghost--r{right:0}
+@media(min-width:1400px){.hero-ghost{display:block}}
+
+/* ---------- 节日横幅（整宽图片） ---------- */
+.festival{display:block;margin-top:20px;border-radius:2px;overflow:hidden;background:#e9e2c8}
+.festival picture{display:block}
+.festival img{display:block;width:100%;height:auto}
+
+/* ---------- 折扣与活动：3 列网格 ---------- */
+.deals-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:210px;gap:16px}
+.deal{position:relative;display:block;overflow:hidden;background:#0c131b;border-radius:2px;min-width:0}
+.deal--full{grid-row:span 2}             /* 大卡占两行 */
+.deal img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;transition:transform .25s ease}
+.deal:hover img{transform:scale(1.012)}  /* 悬停轻微放大 */
+/* 底部渐变遮罩，让价格文字可读 */
+.deal:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.06) 45%,rgba(0,0,0,.55) 100%);pointer-events:none}
+/* 左上角标签：发行商特卖 / 周末特惠 / 今日特惠 */
+.deal-badge{position:absolute;left:0;top:0;z-index:2;color:#fff;font-size:12px;padding:4px 9px 5px;letter-spacing:.3px;border-bottom-right-radius:2px}
+.deal-badge--publisher{background:#7a1d1d}
+.deal-badge--weekend{background:#3f6b1c}
+.deal-badge--daily{background:#156072}
+/* 底部价格条：右对齐 */
+.deal-bottom{position:absolute;right:0;bottom:0;left:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:38px;padding:6px 10px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.72));color:#fff;font-size:13px}
+.deal-bottom .save{color:var(--price);font-weight:700;font-size:15px;letter-spacing:.2px}
+.deal--full .deal-bottom{min-height:44px;background:rgba(8,14,20,.82);padding:8px 12px}
+/* 折扣百分比：绿底黄字，Steam 标志性样式 */
+.deal-pct{display:inline-block;background:var(--discount);color:var(--price);font-weight:700;font-size:15px;line-height:1;padding:6px 7px;border-radius:2px}
+.deal-old{color:#9aa8b2;font-size:12px;text-decoration:line-through}
+.deal-final{color:#fff;font-size:13px;font-weight:600}
+.deal-dots{display:flex;justify-content:center;gap:6px;margin-top:14px}
+.deal-dots i{width:9px;height:4px;background:#4e677d;display:block;border-radius:1px}
+.deal-dots i.on{background:#c7d5e0}
+.deal-arrow{display:none}
+
+/* ---------- 探索队列横幅 ---------- */
+.queue{position:relative;margin-top:36px;height:196px;overflow:hidden;border-radius:2px;background:linear-gradient(100deg,#4a2f6b 0%,#3c3f75 42%,#225b83 100%)}
+.queue-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;opacity:.58;filter:saturate(.62) brightness(.62);pointer-events:none}
+/* 渐变遮罩：左侧深紫 → 右侧半透明，保证左侧文字可读 */
+.queue:after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(53,31,79,.98) 0%,rgba(44,42,92,.9) 38%,rgba(26,59,83,.56) 68%,rgba(20,42,60,.5) 100%);pointer-events:none}
+.queue-content{position:relative;z-index:2;padding:30px 32px;max-width:560px}
+.queue h2{font-size:21px;color:#fff;margin:0 0 4px;font-weight:700}
+.queue p{font-size:14px;color:#d9e4ec;margin:0 0 16px}
+.btn-blue{display:inline-block;background:linear-gradient(180deg,#4db6e9,#1a9fff);color:#fff!important;font-size:13px;line-height:1;padding:9px 14px;border-radius:2px}
+.btn-blue:hover{background:linear-gradient(180deg,#62c3f2,#33aaff)}
+
+/* ---------- 按标签浏览：左右两个区块 ---------- */
+.tags-grid{display:grid;grid-template-columns:1fr 1fr;gap:19px}
+.tag-block{background:var(--panel);padding:19px 20px 16px;border-radius:2px;min-width:0}
+.tag-head{display:flex;align-items:baseline;gap:7px;margin-bottom:1px}
+.tag-head h3{font-size:24px;line-height:1.2;margin:0;color:#fff;font-weight:400}
+.tag-head h3 b{font-weight:700}
+.tag-sub{font-size:12px;color:var(--muted);margin:0 0 13px}
+/* 每个标签块内 2×2 游戏卡 */
+.tag-items{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tag-card{position:relative;display:block;overflow:hidden;background:#101a24;min-width:0;border-radius:2px}
+.tag-card img{display:block;width:100%;aspect-ratio:616/353;object-fit:cover;transition:transform .2s}
+.tag-card:hover img{transform:scale(1.015)}
+/* 卡片底部价格条：百分比 + 划线原价 + 现价 */
+.tag-bar{position:static;display:flex;align-items:center;gap:6px;padding:4px 6px;background:#101a24;min-height:27px;font-size:11px}
+.tag-bar .pct{background:var(--discount);color:var(--price);font-weight:700;padding:3px 5px;line-height:1;border-radius:1px;flex:none}
+.tag-bar .old{color:#8f9ba5;text-decoration:line-through;font-size:10px;margin-left:auto;white-space:nowrap}
+.tag-bar .new{color:#fff;font-weight:600;white-space:nowrap}
+.tag-more{display:block;margin:14px auto 0;width:92px;text-align:center;background:#2f4358;color:#c7d5e0;font-size:12px;padding:5px 0;border-radius:2px;line-height:1.2}
+.tag-more:hover{background:#3b5470;color:#fff}
+
+/* ---------- 热门新品：Tab + 列表 + 右侧预览 ---------- */
+.tabbar{display:flex;align-items:flex-end;gap:26px;border-bottom:1px solid rgba(42,63,85,.85);margin:0 0 14px;overflow-x:auto;scrollbar-width:none}
+.tabbar::-webkit-scrollbar{display:none}  /* 隐藏滚动条但保留滚动 */
+.tabbar a{position:relative;color:#8f98a0;font-size:16px;padding:0 0 9px;white-space:nowrap;line-height:1.6}
+.tabbar a:hover{color:#fff}
+.tabbar a.on{color:#fff}
+/* 当前 Tab 下方蓝色指示条 */
+.tabbar a.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--blue)}
+
+/* 主体两列：左侧列表自适应，右侧预览固定 352px */
+.tab-panel{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:12px;align-items:start}
+.tab-rows{background:rgba(22,32,45,.72);min-width:0}
+/* 每一行：左图 208×97 + 中间信息 + 右侧价格 */
+.tab-row{display:flex;align-items:stretch;height:97px;border-bottom:1px solid #223549;min-width:0;background:transparent}
+.tab-row:last-child{border-bottom:0}
+.tab-row:hover{background:rgba(42,63,85,.35)}
+.tab-row>img{width:208px;height:97px;object-fit:cover;display:block;flex:none;background:#0b1219}
+.tab-info{padding:9px 12px;min-width:0;display:flex;flex-direction:column;justify-content:center;flex:1}
+.tab-info h4{font-size:16px;line-height:1.25;font-weight:400;color:#c7d5e0;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-tags{font-size:12px;color:#8f98a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab-date{font-size:11px;color:var(--faint);margin-top:9px}
+/* 价格区：margin-left:auto 推到最右 */
+.tab-cost{margin-left:auto;flex:none;display:flex;align-items:center;gap:7px;padding:0 10px}
+.tab-cost .pct{background:var(--discount);color:var(--price);font-size:14px;font-weight:700;line-height:1;padding:5px 6px;border-radius:1px}
+.tab-cost .old{font-size:12px;color:#78909f;text-decoration:line-through}
+.tab-cost .new{font-size:14px;color:#c7d5e0;font-weight:600}
+
+/* 右侧预览面板：sticky 跟随滚动 */
+.preview{background:var(--panel);padding:14px 14px 16px;min-width:0;border-radius:2px;position:sticky;top:10px}
+.preview h3{font-size:20px;line-height:1.25;font-weight:400;color:#fff;margin:0 0 3px}
+.preview-review{font-size:11px;color:var(--muted);padding:0 0 9px;border-bottom:1px solid var(--line)}
+.preview-tags{display:flex;flex-wrap:wrap;gap:4px;margin:9px 0 12px}
+.preview-tags span{background:#2a3f55;color:#c7d5e0;font-size:10px;padding:4px 7px;border-radius:2px;line-height:1.1}
+.preview-shots{display:grid;gap:8px}
+.preview-shots img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1219}
+.tabs-more{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:12px;font-size:13px;color:var(--muted)}
+.tabs-more a{background:#2f4358;color:#c7d5e0;padding:5px 12px;font-size:12px;border-radius:2px;line-height:1.2}
+.tabs-more a:hover{background:#3b5470;color:#fff}
+
+/* ---------- 按类别浏览：横向滚动卡片 ---------- */
+.cats-wrap{position:relative}
+.cat-row{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;padding:0 0 4px;scroll-snap-type:x proximity}
+.cat-row::-webkit-scrollbar{display:none}
+/* 每张卡占 1/5 宽，最小 170px */
+.cat-card{position:relative;flex:0 0 calc((100% - 64px)/5);aspect-ratio:228/140;overflow:hidden;background:#0c131b;border-radius:2px;scroll-snap-align:start;min-width:170px}
+.cat-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.75) brightness(.72);transition:filter .2s,transform .2s}
+.cat-card:hover img{filter:saturate(1) brightness(.85);transform:scale(1.02)}
+/* 居中白色标签 */
+.cat-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#f2f0ea;color:#22303d;font-size:15px;padding:5px 15px;border-radius:2px;white-space:nowrap;font-weight:500;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+/* 左右箭头 */
+.cat-arrow{position:absolute;top:50%;margin-top:-28px;width:40px;height:56px;background:none;border:0;cursor:pointer;z-index:4;opacity:.7}
+.cat-arrow:hover{opacity:1}
+.cat-arrow:before{content:"";display:block;width:22px;height:22px;border-left:4px solid #e6f1f8;border-bottom:4px solid #e6f1f8}
+.cat-arrow.prev{left:-42px;transform:rotate(45deg)}
+.cat-arrow.next{right:-42px;transform:rotate(225deg)}
+.cat-arrow.prev:before{margin-left:4px}
+.cat-arrow.next:before{margin-left:10px}
+.cat-dots{display:flex;justify-content:center;gap:6px;margin-top:13px}
+.cat-dots i{width:8px;height:4px;background:#4e677d;display:block;border-radius:1px}
+.cat-dots i.on{background:#c7d5e0}
+
+/* ---------- 最热新品榜单：深绿渐变面板 + 4 列卡片 ---------- */
+.top-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.top-head h2{margin:0;font-size:24px;color:#fff;font-weight:700}
+.top-head .date{background:#2a3f55;color:#fff;font-size:15px;line-height:1;padding:7px 10px;border-radius:1px}
+.top-head .headlink{margin-left:auto}
+.top-panel{position:relative;background:linear-gradient(105deg,#1c3f42 0%,#1d3a4c 55%,#1a2f49 100%);padding:22px;border-radius:2px;overflow:hidden}
+/* 面板上的径向光晕，增加层次 */
+.top-panel:before{content:"";position:absolute;inset:0;background:radial-gradient(120% 160% at 92% 0%,rgba(106,192,194,.20),transparent 55%),radial-gradient(90% 120% at 0% 100%,rgba(12,68,65,.55),transparent 60%);pointer-events:none}
+.top-grid{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.top-card{position:relative;display:block;background:#0b1219;overflow:hidden;border-radius:2px}
+.top-art{position:relative;display:block;overflow:hidden}
+.top-card img{display:block;width:100%;aspect-ratio:616/353;object-fit:cover}
+/* 图片底部金色「现已推出」标签 */
+.top-card .badge{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,#d7a21e,#b98612);padding:5px 8px;font-size:12px;color:#1c1608;text-align:center;line-height:1.1;font-weight:700;letter-spacing:.3px}
+.top-card .price{display:block;background:#0b1219;color:#fff;font-size:12px;padding:6px 8px;line-height:1.1;text-align:right}
+.top-dots{display:flex;justify-content:center;gap:6px;margin-top:10px;position:relative}
+.top-dots i{width:8px;height:4px;background:#4e677d;display:block;border-radius:1px}
+.top-dots i.on{background:#d4e3ee}
+.top-arrow{display:none}
+
+/* ---------- 低于 ¥1,000：5 列网格 ---------- */
+.under-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.under-head h2{margin:0;font-size:24px;color:#fff;font-weight:700;flex:none}
+.under-head .label{font-size:12px;color:var(--muted);margin-left:auto}
+.under-head .btn-mini{background:#2a3f55;color:#c7d5e0;font-size:12px;padding:5px 9px;border-radius:2px;line-height:1.1}
+.under-head .btn-mini:hover{background:#3a5670;color:#fff}
+.under-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+.under-card{position:relative;display:block;overflow:hidden;background:#0b1219;border-radius:2px}
+.under-card img{display:block;width:100%;aspect-ratio:616/353;object-fit:cover}
+/* 价格条绝对定位在图片底部 */
+.under-bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:5px;padding:4px 6px;min-height:26px;background:rgba(8,14,20,.8);font-size:11px;line-height:1}
+.under-bar .pct{background:var(--discount);color:var(--price);font-weight:700;padding:3px 5px;border-radius:1px;flex:none}
+.under-bar .old{color:#8f9ba5;text-decoration:line-through;font-size:10px;margin-left:auto;white-space:nowrap}
+.under-bar .new{color:#fff;font-weight:600;white-space:nowrap}
+.under-dots{display:flex;justify-content:center;gap:6px;margin-top:12px}
+.under-dots i{width:8px;height:4px;background:#4e677d;display:block;border-radius:1px}
+.under-dots i.on{background:#c7d5e0}
+
+/* ---------- 页脚 ---------- */
+footer{margin-top:54px;background:#171a21;border-top:1px solid rgba(42,63,85,.35);font-size:13px;color:#8f98a0}
+/* 页脚主体：左侧品牌区 4.1fr，右侧 4 列链接各 1fr */
+.footer-main{display:grid;grid-template-columns:4.1fr repeat(4,1fr);gap:18px;padding:42px 0 34px;width:min(950px,calc(100% - 48px));margin:0 auto}
+.footer-brand .brand{display:flex;align-items:center;gap:18px;margin-bottom:16px}
+.footer-brand .brand img.steam{width:150px;height:auto;display:block;opacity:.92}
+.footer-brand .brand img.valve{height:30px;width:auto;display:block;opacity:.75}
+.footer-brand p{margin:0;line-height:1.55;font-size:12px;color:#8f98a0;max-width:320px}
+.socials{display:flex;align-items:center;gap:16px;margin-top:15px}
+.socials a{color:#8f98a0;display:block}
+.socials a:hover{color:#fff}
+.socials svg{width:20px;height:20px;fill:currentColor;display:block}
+.fcol h4{font-size:11px;font-weight:400;letter-spacing:.5px;color:#8f98a0;margin:2px 0 12px;text-transform:uppercase}
+.fcol a{display:block;color:#8f98a0;font-size:12px;line-height:1.5;margin-bottom:9px}
+.fcol a:hover{color:#fff}
+.footer-bottom{border-top:1px solid rgba(42,63,85,.55);padding:14px 0 22px;display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#6b7a88;width:min(950px,calc(100% - 48px));margin:0 auto}
+.footer-bottom a{color:#8f98a0}
+
+/* =========================================================
+   响应式断点
+   1240：隐藏幽灵图、箭头内收
+   1100：Hero 右栏变窄、Tab 预览变窄
+   980：主导航隐藏、搜索框独占一行、多列变少列
+   734：手机布局，Hero 改为上下堆叠，各种卡片改横向滚动
+   420：极窄屏微调
+   ========================================================= */
+@media(max-width:1240px){
+  .hero-ghost{display:none}
+  .cat-arrow.prev{left:-30px}
+  .cat-arrow.next{right:-30px}
+}
+@media(max-width:1100px){
+  .hero{grid-template-columns:minmax(0,1fr) 300px;height:420px}
+  .hero-arrow{top:180px}
+  .hero-info h3{font-size:21px}
+  .tab-panel{grid-template-columns:minmax(0,1fr) 300px}
+  .tab-row>img{width:180px}
+  .footer-main{grid-template-columns:1.4fr repeat(4,1fr);gap:24px}
+  .main-nav{gap:22px;margin-left:30px}
+}
+@media(max-width:980px){
+  .site-header{height:78px}
+  .logo img{width:142px}
+  .main-nav{display:none}                 /* 窄屏隐藏主导航 */
+  .top-actions{position:static;margin-left:auto;top:auto;gap:10px}
+  .store-bar{height:auto;padding:9px 0}
+  .store-bar .wrap{flex-wrap:wrap;gap:9px;height:auto}
+  .search{order:0;width:100%;max-width:none;margin-left:0;flex:none} /* 搜索框占满一行 */
+  .store-nav{order:1;width:100%;overflow-x:auto;gap:21px;padding-bottom:2px;scrollbar-width:none}
+  .store-nav::-webkit-scrollbar{display:none}
+  .section-head h2,.top-head h2,.under-head h2{font-size:21px}
+  .tags-grid{grid-template-columns:1fr;gap:16px}   /* 标签区块改单列 */
+  .tab-panel{grid-template-columns:1fr}             /* 隐藏右侧预览 */
+  .preview{display:none}
+  .tab-row>img{width:208px}
+  .footer-main{grid-template-columns:1fr 1fr;gap:26px 24px}
+  .footer-brand{grid-column:1/-1}
+  .footer-brand p{max-width:520px}
+  .cat-arrow{display:none}
+  .top-grid{grid-template-columns:1fr 1fr}
+  .under-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hero-arrow{display:none}
+}
+@media(max-width:734px){
+  body{font-size:13px}
+  .wrap{width:calc(100% - 32px)}
+  .site-header{height:64px}
+  .logo img{width:118px}
+  .top-actions .login,.top-actions .sep,.top-actions .lang{display:none} /* 手机上只留安装按钮 */
+  .install{font-size:11px;padding:4px 8px}
+  .store-nav{font-size:13px;gap:18px}
+  .section{padding-top:30px}
+  .feature{padding-top:26px}
+  .section-head{align-items:center;margin-bottom:11px}
+  .section-head h2,.top-head h2,.under-head h2{font-size:20px}
+  .section-head .gift{display:none}
+  /* Hero 改为上下堆叠：上图下信息 */
+  .hero{display:block;height:auto;background:var(--panel)}
+  .hero-art{height:auto;aspect-ratio:16/9;min-height:190px}
+  .hero-info{padding:14px 14px 12px}
+  .hero-info h3{font-size:20px;white-space:normal}
+  .hero-shots{grid-template-columns:1fr 1fr;gap:6px}
+  .hero-rank{margin-top:12px;padding-top:0}
+  .hero-rank b{font-size:12px}
+  .hero-price{align-self:flex-start;margin-top:10px;font-size:13px}
+  .dots{margin-top:9px}
+  .festival{margin-top:28px}
+  /* 折扣卡改单列，固定高度 */
+  .deals-grid{grid-template-columns:1fr;grid-auto-rows:auto;gap:12px}
+  .deal,.deal--full{grid-row:auto;height:190px}
+  .deal--full{height:220px}
+  .deal--half{height:170px}
+  .deal-pct{font-size:14px}
+  .queue{margin-top:28px;height:auto;min-height:178px}
+  .queue-art{width:76%;opacity:.34}
+  .queue-content{padding:24px 20px}
+  .queue h2{font-size:19px}
+  .queue p{font-size:13px}
+  .tags-grid{gap:14px}
+  .tag-block{padding:15px}
+  .tag-head h3{font-size:20px}
+  .tabbar{gap:20px;margin-bottom:10px}
+  .tabbar a{font-size:14px;padding-bottom:8px}
+  /* 新品行改矮，图片变窄，标题两行截断 */
+  .tab-row{height:80px}
+  .tab-row>img{width:128px;height:80px}
+  .tab-info{padding:7px 9px}
+  .tab-info h4{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tab-tags{font-size:11px;margin-top:1px}
+  .tab-date{display:none}                /* 手机上隐藏发行日期 */
+  .tab-cost{padding:0 7px;gap:4px}
+  .tab-cost .pct{font-size:12px;padding:4px}
+  .tab-cost .new{font-size:12px}
+  .tab-cost .old{display:none}           /* 手机上隐藏划线原价 */
+  .tabs-more{display:none}
+  /* 类别卡改横向滚动，卡宽约 44vw */
+  .cat-card{flex-basis:44vw;min-width:150px;aspect-ratio:1.55/1}
+  .cat-label{font-size:13px;padding:4px 11px}
+  .cat-row{gap:10px}
+  .top-panel{padding:12px}
+  .top-grid{gap:8px}
+  .top-head{flex-wrap:wrap;gap:8px}
+  .top-head .date{font-size:13px;padding:5px 8px}
+  .top-head .headlink{order:3;margin-left:0}
+  /* 低于 ¥1000 改横向滚动 */
+  .under-row{display:flex;overflow-x:auto;gap:10px;scrollbar-width:none;scroll-snap-type:x proximity;padding-bottom:3px}
+  .under-row::-webkit-scrollbar{display:none}
+  .under-card{flex:0 0 62vw;scroll-snap-align:start}
+  .under-head{flex-wrap:wrap;gap:6px}
+  .under-head .label{display:none}
+  .under-head .btn-mini{font-size:11px}
+  .under-dots{margin-top:9px}
+  footer{margin-top:38px}
+  .footer-main{grid-template-columns:1fr 1fr;gap:22px 18px;padding:30px 0 22px}
+  .footer-brand .brand img.steam{width:128px}
+  .footer-brand .brand img.valve{height:25px}
+  .footer-brand p{font-size:11px}
+  .footer-bottom{font-size:10px;flex-direction:column;gap:6px;line-height:1.5}
+}
+@media(max-width:420px){
+  .wrap{width:calc(100% - 24px)}
+  .logo img{width:118px}
+  .store-nav{gap:16px;font-size:12px}
+  .hero-info h3{font-size:18px}
+  .hero-review{font-size:12px}
+  .deal--full{height:200px}
+  .tag-bar .old{display:none}
+  .tag-bar{font-size:10px}
+  .tag-bar .pct{font-size:12px}
+  .top-grid{grid-template-columns:1fr 1fr}
+  .top-card .badge{font-size:11px;padding:22px 5px 6px}
+  .under-card{flex-basis:70vw}
+}
+
+/* 最热新品面板的背景图：低透明度、轻微模糊 */
+.top-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.18;filter:saturate(.7) blur(.5px);pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- ========================================================
+     页面结构总览
+     1. 顶部全局导航（黑底）
+     2. 商店二级导航 + 搜索（蓝灰底）
+     3. 主内容：
+        - Hero 精选区
+        - 节日横幅
+        - 折扣与活动
+        - 探索队列
+        - 按标签浏览
+        - 热门新品（Tab + 列表 + 预览）
+        - 按类别浏览
+        - 最热新品榜单
+        - 低于 ¥1000
+     4. 页脚
+     ======================================================== -->
+
+<!-- ---------- 1. 顶部全局导航 ---------- -->
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="#" aria-label="Steam 商店首页"><img src="https://store.akamai.steamstatic.com/public/shared/images/header/logo_steam.svg?t=962016" alt="Steam"></a>
+    <nav class="main-nav" aria-label="主导航">
+      <a class="is-active" href="#">商店</a>
+      <a href="#">社区</a>
+      <a href="#">关于</a>
+      <a href="#">客服</a>
+    </nav>
+    <div class="top-actions">
+      <!-- 安装按钮：绿色 + 下载图标 -->
+      <a class="install" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.2l3.3-3.3 1.4 1.4L12 17l-5.7-5.7 1.4-1.4 3.3 3.3zM4 19h16v2H4z"/></svg>安装 Steam</a>
+      <a class="login" href="#">登录</a>
+      <span class="sep">|</span>
+      <a class="lang" href="#">语言</a>
+    </div>
+  </div>
+</header>
+
+<!-- ---------- 2. 商店二级导航 + 搜索 ---------- -->
+<div class="store-bar">
+  <div class="wrap">
+    <nav class="store-nav" aria-label="商店导航">
+      <!-- has-menu 表示带下拉菜单，右侧会自动显示小三角 -->
+      <a class="has-menu" href="#">浏览</a>
+      <a class="has-menu" href="#">推荐</a>
+      <a class="has-menu" href="#">类别</a>
+      <a class="has-menu" href="#">硬件</a>
+      <a class="has-menu" href="#">畅玩方式</a>
+      <a class="has-menu" href="#">特别栏目</a>
+    </nav>
+    <!-- 搜索表单：提交到 Steam 官方搜索页，仅作演示 -->
+    <form class="search" role="search" action="https://store.steampowered.com/search/" method="get">
+      <label class="sr-only" for="store-search">搜索商店</label>
+      <input id="store-search" name="term" type="search" placeholder="搜索商店" autocomplete="off">
+      <button type="submit" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.8 3a7.8 7.8 0 0 1 6.2 12.6l4.2 4.2-1.4 1.4-4.2-4.2A7.8 7.8 0 1 1 10.8 3zm0 2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6z"/></svg></button>
+    </form>
+  </div>
+</div>
+
+<main>
+  <h1 class="sr-only">Steam 商店首页</h1>
+
+  <!-- ---------- Hero 精选区 ---------- -->
+  <section class="feature" aria-labelledby="featured-title">
+    <!-- 两侧幽灵图：只在超大屏显示，纯装饰 -->
+    <div class="hero-ghost hero-ghost--l" aria-hidden="true"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2399830/157abe35b22e96ea4ecea8eb723fb923ea198715/capsule_616x353_2x.jpg?t=1779293241" alt=""></div>
+    <div class="hero-ghost hero-ghost--r" aria-hidden="true"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2399830/157abe35b22e96ea4ecea8eb723fb923ea198715/capsule_616x353_2x.jpg?t=1779293241" alt=""></div>
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="featured-title">精选和推荐</h2>
+        <a class="gift" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-2.2a3.1 3.1 0 0 0-4.3-4.1L12 4.2l-1.5-1.3A3.1 3.1 0 0 0 6.2 7H4v4h1v9h14v-9h1zm-7.6-2.2a1.1 1.1 0 1 1 1.5 1.4L12 7.7zm-4.3 0 2.6 2.4-1.9 1.3-1.4-1.6a1.1 1.1 0 0 1 .7-2.1zM7 9h10v2H7zm1 4h8v5H8z"/></svg>发送礼物卡</a>
+      </div>
+      <!-- Hero 主容器：左侧大图 + 右侧信息栏 -->
+      <div class="hero">
+        <div class="hero-art"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2399830/157abe35b22e96ea4ecea8eb723fb923ea198715/capsule_616x353_2x.jpg?t=1779293241" alt="方舟: 生存飞升"></div>
+        <aside class="hero-info">
+          <h3>方舟: 生存飞升</h3>
+          <p class="hero-review">褒贬不一 (9,493 篇评测)</p>
+          <!-- 2×2 游戏截图 -->
+          <div class="hero-shots"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2399830/ss_44f74e86ebd6620a4f0a1f3f8ea97f73dc215e69.1920x1080.jpg?t=1779293241" alt="方舟: 生存飞升 游戏截图 1"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2399830/ss_65c0de5ced28281764990a299eb3926629b2863e.1920x1080.jpg?t=1779293241" alt="方舟: 生存飞升 游戏截图 2"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2399830/ss_0ce49e629369dbf9e8fba324667167568c05c66f.1920x1080.jpg?t=1779293241" alt="方舟: 生存飞升 游戏截图 3"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2399830/ss_63a6ea13596a948b7873ed6de4fd4d01f9cbe57b.1920x1080.jpg?t=1779293241" alt="方舟: 生存飞升 游戏截图 4"></div>
+          <!-- 热销排名：柱状图图标 + 两行文字 -->
+          <div class="hero-rank"><svg viewBox="0 0 34 30" aria-hidden="true"><path d="M0 18h6v12H0zm9 6h6V9H9zm9 6h6V3h-6z"/><path d="M26 2h8l-8 8z"/></svg><div><b>热销排名</b><span>在您所在地区排名第 17</span></div></div>
+          <div class="hero-price">¥ 6,760</div>
+        </aside>
+      </div>
+      <!-- 轮播指示点：6 个，第 6 个高亮 -->
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <!-- 左右切换箭头：绝对定位到 Hero 两侧 -->
+    <button class="hero-arrow prev" aria-label="上一张"></button>
+    <button class="hero-arrow next" aria-label="下一张"></button>
+  </section>
+
+  <!-- ---------- 节日横幅 ---------- -->
+  <div class="wrap">
+    <a class="festival" href="#">
+      <!-- picture：窄屏用手机版图，宽屏用桌面版图 -->
+      <picture>
+        <source media="(max-width:734px)" srcset="https://shared.fastly.steamstatic.com/store_item_assets/steam/clusters/takeunder/fd013944bbf9e1c2baab5dd3/8bfdedcab8f4e2c0457c2c68282753b1e050cf62/takeunder_mobile_schinese.jpg?t=1791399251">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/clusters/takeunder/fd013944bbf9e1c2baab5dd3/002816bb7064c3e8321c4c17eec168e33940aa30/takeunder_desktop_schinese.jpg?t=1791399251" alt="Steam 烹饪游戏节：折扣、试用版以及更多精彩">
+      </picture>
+    </a>
+  </div>
+
+  <!-- ---------- 折扣与活动 ---------- -->
+  <section class="section" aria-labelledby="deals-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="deals-title">折扣与活动</h2>
+        <a class="headlink" href="#">查看更多</a>
+      </div>
+      <!-- 3 列网格：前两张是「大卡」各占两行，后两张是「半卡」 -->
+      <div class="deals-grid">
+        <a class="deal deal--full" href="https://store.steampowered.com/sale/wbpubsale2026">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/spotlights/7cbb11ae576becd390cb61b5/a86eb4a29fc3d816b55ee02eec44a5786307b578/vertical_capsule_english.jpg?t=1791493473" alt="Warner Bros. Games Publisher Sale" loading="lazy">
+        <span class="deal-badge deal-badge--publisher">发行商特卖</span>
+        <span class="deal-bottom"><span class="save">最高可省 -95%</span></span>
+      </a>
+<a class="deal deal--full" href="https://store.steampowered.com/app/3419520">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/spotlights/78c7b33972683d15b96d93ac/4e98964e30046c6e1c8dcf3c6e816e344e2bbbcb/vertical_capsule_english.png?t=1791912153" alt="检疫区：最后一站" loading="lazy">
+        <span class="deal-badge deal-badge--weekend">周末特惠</span>
+        <span class="deal-bottom"><span class="deal-pct">-35%</span><span class="deal-old">¥ 2,300</span><span class="deal-final">¥ 1,495</span></span>
+      </a>
+<a class="deal deal--half" href="https://store.steampowered.com/app/2541530/AETHUS/">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2541530/9b9b970d656422b85c7914cd48525086e3990754/header.jpg?t=1791974511" alt="AETHUS" loading="lazy">
+        <span class="deal-badge deal-badge--daily">今日特惠</span>
+        <span class="deal-bottom"><span class="deal-pct">-30%</span><span class="deal-old">¥ 2,300</span><span class="deal-final">¥ 1,610</span></span>
+      </a>
+<a class="deal deal--half" href="https://store.steampowered.com/sale/bussimulatorfranchise2026">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4598180/ea6df1d625e1dda8d99172e231ebc75c51322162/header.jpg?t=1790710763" alt="Bus Simulator Franchise" loading="lazy">
+        <span class="deal-badge deal-badge--daily">今日特惠</span>
+        <span class="deal-bottom"><span class="save">最高可省 -80%</span></span>
+      </a>
+      </div>
+      <div class="deal-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <!-- ---------- 探索队列横幅 ---------- -->
+  <div class="wrap">
+    <section class="queue" aria-label="探索队列">
+      <!-- 背景图 + 渐变遮罩，内容在 z-index:2 -->
+      <img class="queue-bg" src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2399830/ss_65c0de5ced28281764990a299eb3926629b2863e.1920x1080.jpg?t=1779293241" alt="" aria-hidden="true">
+      <div class="queue-content">
+        <h2>浏览您的探索队列</h2>
+        <p>登录以探索热销游戏、新游戏和推荐游戏。</p>
+        <a class="btn-blue" href="#">登录</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ---------- 按标签浏览（左右两区块） ---------- -->
+  <section class="section" aria-label="按标签浏览游戏">
+    <div class="wrap tags-grid">
+      <!-- 左：潜行游戏 -->
+      <div class="tag-block">
+        <div class="tag-head"><h3><b>潜行</b> 游戏</h3></div>
+        <p class="tag-sub">精选标签</p>
+        <!-- 2×2 游戏卡，每张底部带价格条 -->
+        <div class="tag-items"><a class="tag-card" href="https://store.steampowered.com/app/3768760/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3768760/05e217e3b52efb5d7eb4b1da81c96f18f6306952/capsule_616x353_alt_assets_4_schinese.jpg?t=1791886607" alt="007 初露锋芒" loading="lazy">
+        <span class="tag-bar"><span class="pct">-40%</span><span class="old">¥ 8,910</span><span class="new">¥ 5,346</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/2737070/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2737070/b127c3a7a40ba1f9b4e82caa875b5185a3ee32e8/capsule_616x353.jpg?t=1792151153" alt="Crime Simulator" loading="lazy">
+        <span class="tag-bar"><span class="pct">-50%</span><span class="old">¥ 1,699</span><span class="new">¥ 849</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/218620/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/218620/34588a7ef1996a61917fad367d0cdb6deb60c12d/capsule_616x353.jpg?t=1789555107" alt="PAYDAY 2" loading="lazy">
+        <span class="tag-bar"><span class="pct">-50%</span><span class="old">¥ 1,200</span><span class="new">¥ 600</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/1931770/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1931770/capsule_616x353_schinese.jpg?t=1774006124" alt="巴别塔圣歌" loading="lazy">
+        <span class="tag-bar"><span class="pct">-50%</span><span class="old">¥ 2,480</span><span class="new">¥ 1,240</span></span>
+      </a></div>
+        <a class="tag-more" href="https://store.steampowered.com/tags/zh-cn/%E6%BD%9C%E8%A1%8C/">查看更多</a>
+      </div>
+      <!-- 右：冒险游戏，结构与左侧完全相同 -->
+      <div class="tag-block">
+        <div class="tag-head"><h3><b>冒险</b> 游戏</h3></div>
+        <p class="tag-sub">精选标签</p>
+        <div class="tag-items"><a class="tag-card" href="https://store.steampowered.com/app/1364780/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1364780/a98f033cbda5b71dbd8db735808aaf232cf587dd/capsule_616x353_alt_assets_21.jpg?t=1791866175" alt="Street Fighter 6" loading="lazy">
+        <span class="tag-bar"><span class="pct">-60%</span><span class="old">¥ 4,990</span><span class="new">¥ 1,996</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/990080/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/990080/3f795a6fba1a710110ad16aa80583ecdf42812f4/capsule_616x353.jpg?t=1790708992" alt="霍格沃茨之遗" loading="lazy">
+        <span class="tag-bar"><span class="pct">-90%</span><span class="old">¥ 8,778</span><span class="new">¥ 877</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/2929250/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2929250/84d1cfabb777077588d9887eadb8e9433712fff3/capsule_616x353_schinese.jpg?t=1792002879" alt="越过山丘 over the hill" loading="lazy">
+        <span class="tag-bar"><span class="pct">-20%</span><span class="old">¥ 3,150</span><span class="new">¥ 2,520</span></span>
+      </a>
+<a class="tag-card" href="https://store.steampowered.com/app/3240220/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3240220/4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353.jpg?t=1781187782" alt="Grand Theft Auto V 增强版" loading="lazy">
+        <span class="tag-bar"><span class="pct">-56%</span><span class="old">¥ 6,480</span><span class="new">¥ 2,851</span></span>
+      </a></div>
+        <a class="tag-more" href="https://store.steampowered.com/tags/zh-cn/%E5%86%92%E9%99%A9/">查看更多</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- 热门新品：Tab + 列表 + 右侧预览 ---------- -->
+  <section class="section" id="new-releases" aria-labelledby="new-title">
+    <div class="wrap">
+      <h2 id="new-title" class="sr-only">热门新品</h2>
+      <!-- Tab 导航：当前项加 .on 类，底部会显示蓝色指示条 -->
+      <nav class="tabbar" aria-label="新品分类">
+        <a class="on" href="#new-releases">热门新品</a>
+        <a href="#">热销商品</a>
+        <a href="#">热门即将推出</a>
+        <a href="#">优惠</a>
+        <a href="#">人气蹿升的免费游戏</a>
+      </nav>
+      <div class="tab-panel">
+        <!-- 左侧列表：每行 = 左图 + 中间信息 + 右侧价格 -->
+        <div class="tab-rows"><a class="tab-row" href="https://store.steampowered.com/app/4835610/CielviaInherited_By_Defeat/?snr=1_4_4__145_1">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4835610/c8c6f87a946748b2f055f19277d6c9ab57af3e97/capsule_231x87_2x.jpg?t=1792400514" alt="Cielvia-Inherited By Defeat-" loading="lazy">
+        <span class="tab-info"><h4>Cielvia-Inherited By Defeat-</h4><span class="tab-tags">逆弹幕射击，轻度 Rogue，女性主角，动作</span><span class="tab-date">发行于: 2026 年 10 月 19 日</span></span>
+        <span class="tab-cost"><span class="pct">-15%</span><span class="old">¥1,150</span><span class="new">¥977</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/4771580/Five_Nights_with_Maids/?snr=1_4_4__145_2">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4771580/de3ba2707c1c4a1cff18067e4cf9981cc5b7e040/capsule_231x87_2x.jpg?t=1792204505" alt="Five Nights with Maids" loading="lazy">
+        <span class="tab-info"><h4>Five Nights with Maids</h4><span class="tab-tags">色情内容，动漫色情，模拟，恐怖</span><span class="tab-date">发行于: 2026 年 10 月 16 日</span></span>
+        <span class="tab-cost"><span class="pct">-20%</span><span class="old">¥990</span><span class="new">¥792</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/2295060/_Beyond_These_Stars/?snr=1_4_4__145_3">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2295060/886af3703e22a920cf8e4ff0406267e1aff1c949/capsule_231x87_schinese_2x.jpg?t=1792210100" alt="繁星之海 Beyond These Stars" loading="lazy">
+        <span class="tab-info"><h4>繁星之海 Beyond These Stars</h4><span class="tab-tags">策略，模拟，城市营造，基地建设</span><span class="tab-date">发行于: 2026 年 10 月 16 日</span></span>
+        <span class="tab-cost"><span class="pct">-20%</span><span class="old">¥2,980</span><span class="new">¥2,384</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/3695930/_/?snr=1_4_4__145_4">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3695930/891df0fa4c4aa6e5c34845f1bdadc5296af08dd0/capsule_231x87_schinese_2x.jpg?t=1792182533" alt="企鹅异闻录" loading="lazy">
+        <span class="tab-info"><h4>企鹅异闻录</h4><span class="tab-tags">步行模拟，洛夫克拉夫特式，探索，心理恐怖</span><span class="tab-date">发行于: 2026 年 10 月 16 日</span></span>
+        <span class="tab-cost"><span class="pct">-10%</span><span class="old">¥1,700</span><span class="new">¥1,530</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/4644170/AMPANIC/?snr=1_4_4__145_5">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4644170/ca22396f979bf39c2d5a1bc01310d1bc7225cfc3/capsule_231x87_2x.jpg?t=1792207263" alt="AMPANIC" loading="lazy">
+        <span class="tab-info"><h4>AMPANIC</h4><span class="tab-tags">射击，多人，动作，在线合作</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <span class="tab-cost"><span class="pct">-20%</span><span class="old">¥480</span><span class="new">¥384</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/3755350/_/?snr=1_4_4__145_6">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3755350/0e8c47e6f87faecf164671afb19e26334d17fb98/capsule_231x87_schinese_2x.jpg?t=1792123557" alt="爱丽丝与彼岸" loading="lazy">
+        <span class="tab-info"><h4>爱丽丝与彼岸</h4><span class="tab-tags">卡牌游戏，女性主角，剧情丰富，冒险</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <span class="tab-cost"><span class="pct">-10%</span><span class="old">¥1,050</span><span class="new">¥945</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/3470960/Tales_of_Eternia_Remastered/?snr=1_4_4__145_7">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3470960/21ef3b5cc2964971d83b1c9957d557a0a8a5a680/capsule_231x87_2x.jpg?t=1792404827" alt="Tales of Eternia Remastered" loading="lazy">
+        <span class="tab-info"><h4>Tales of Eternia Remastered</h4><span class="tab-tags">角色扮演，日系角色扮演，动作角色扮演，2D</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <!-- 这一项没有折扣，所以只有 .new，没有 .pct 和 .old -->
+        <span class="tab-cost"><span class="new">¥3,960</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/3569420/_/?snr=1_4_4__145_8">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3569420/f447e958e62118aa7e3bbc0e26fc795c9d8edacb/capsule_231x87_schinese_2x.jpg?t=1792082632" alt="链兽角斗" loading="lazy">
+        <span class="tab-info"><h4>链兽角斗</h4><span class="tab-tags">动作类 Rogue，合作，多人，砍杀</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <span class="tab-cost"><span class="pct">-35%</span><span class="old">¥2,600</span><span class="new">¥1,690</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/1203620/_Enshrouded/?snr=1_4_4__145_9">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1203620/8af4416eb10538ba60047c325789ded4c7f02681/capsule_231x87_alt_assets_2_2x.jpg?t=1792078032" alt="雾锁王国 (Enshrouded)" loading="lazy">
+        <span class="tab-info"><h4>雾锁王国 (Enshrouded)</h4><span class="tab-tags">开放世界，生存，基地建设，多人</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <span class="tab-cost"><span class="pct">-10%</span><span class="old">¥4,840</span><span class="new">¥4,356</span></span>
+      </a>
+<a class="tab-row" href="https://store.steampowered.com/app/3845070/_/?snr=1_4_4__145_10">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3845070/bd1b7c540d66e18579fd692c5c75b4586714ea43/capsule_231x87_alt_assets_1_schinese_2x.jpg?t=1792132260" alt="侦探杀：罪恶之城" loading="lazy">
+        <span class="tab-info"><h4>侦探杀：罪恶之城</h4><span class="tab-tags">类 Rogue，社交推理，调查，策略</span><span class="tab-date">发行于: 2026 年 10 月 15 日</span></span>
+        <span class="tab-cost"><span class="pct">-20%</span><span class="old">¥2,300</span><span class="new">¥1,840</span></span>
+      </a></div>
+        <!-- 右侧预览：sticky 跟随，显示当前 Tab 第一项详情 -->
+        <aside class="preview">
+          <h3>Cielvia-Inherited By Defeat-</h3>
+          <p class="preview-review">总体用户评测<br>1 篇用户评测</p>
+          <div class="preview-tags"><span>逆弹幕射击</span><span>轻度 Rogue</span><span>女性主角</span><span>动作</span><span>华丽格斗</span></div>
+          <div class="preview-shots"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4835610/26bd31a5b0db64628c25ecf1ee193247505c0e8f/ss_26bd31a5b0db64628c25ecf1ee193247505c0e8f.600x338.jpg" alt="Cielvia-Inherited By Defeat- 截图 1" loading="lazy"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4835610/87fa2e5077a13a541bf3f444a294f66380a0fbaa/ss_87fa2e5077a13a541bf3f444a294f66380a0fbaa.600x338.jpg" alt="Cielvia-Inherited By Defeat- 截图 2" loading="lazy"><img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4835610/1838ba9f905a7bfecdef3bfd43116ce911513d6c/ss_1838ba9f905a7bfecdef3bfd43116ce911513d6c.600x338.jpg" alt="Cielvia-Inherited By Defeat- 截图 3" loading="lazy"></div>
+        </aside>
+      </div>
+      <div class="tabs-more"><span>查看更多：</span><a href="#">热门新品</a><span>或</span><a href="#">全部新品</a></div>
+    </div>
+  </section>
+
+  <!-- ---------- 按类别浏览：横向滚动卡片 ---------- -->
+  <section class="section" aria-labelledby="cat-title">
+    <div class="wrap cats-wrap">
+      <div class="section-head"><h2 id="cat-title">按类别浏览</h2></div>
+      <div class="cat-row"><a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/990080/3f795a6fba1a710110ad16aa80583ecdf42812f4/capsule_616x353.jpg?t=1792107375" alt="角色扮演" loading="lazy">
+        <span class="cat-label">角色扮演</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3493540/a3825c7d7deea53ab6615d470272f621ccbc9799/capsule_616x353_alt_assets_0_schinese.jpg?t=1791359026" alt="模拟" loading="lazy">
+        <span class="cat-label">模拟</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/381210/2ea9c1d83c456b63eab4e50227dc0ef5383eacf6/capsule_616x353_alt_assets_10.jpg?t=1791302579" alt="恐怖" loading="lazy">
+        <span class="cat-label">恐怖</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4835610/425e3f4e6edfed8bb5716996633a8ad9580301cd/capsule_616x353.jpg?t=1792400514" alt="动漫" loading="lazy">
+        <span class="cat-label">动漫</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1931770/capsule_616x353_schinese.jpg?t=1774006124" alt="剧情丰富" loading="lazy">
+        <span class="cat-label">剧情丰富</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1364780/a98f033cbda5b71dbd8db735808aaf232cf587dd/capsule_616x353_alt_assets_21.jpg?t=1791866175" alt="动作" loading="lazy">
+        <span class="cat-label">动作</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3240220/4c8d7ce5142a528bdac68c093bd1bcc720e2baee/capsule_616x353.jpg?t=1781187782" alt="开放世界" loading="lazy">
+        <span class="cat-label">开放世界</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1203620/a8f53c82cb8ee725aeba714d65dce4b81f6ff2a6/capsule_616x353_alt_assets_2.jpg?t=1792078032" alt="多人" loading="lazy">
+        <span class="cat-label">多人</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5228920/be37a62a3c574086f8b69b5497cd9d8ff9d4e769/capsule_616x353.jpg?t=1792140551" alt="独立" loading="lazy">
+        <span class="cat-label">独立</span>
+      </a>
+<a class="cat-card" href="#">
+        <img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/218620/34588a7ef1996a61917fad367d0cdb6deb60c12d/capsule_616x353.jpg?t=1789555107" alt="策略" loading="lazy">
+        <span class="cat-label">策略</span>
+      </a></div>
+      <button class="cat-arrow prev" aria-label="上一组类别"></button>
+      <button class="cat-arrow next" aria-label="下一组类别"></button>
+      <div class="cat-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <!-- ---------- 最热新品榜单 ---------- -->
+  <section class="section" aria-labelledby="topnew-title">
+    <div class="wrap">
+      <div class="top-head">
+        <h2 id="topnew-title">最热新品榜单</h2>
+        <span class="date">2026 年 9 月</span>
+        <a class="headlink" href="#">查看更多</a>
+      </div>
+      <div class="top-panel">
+        <!-- 背景图：opacity:.18，只做氛围 -->
+        <img class="top-bg" src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3493540/a3825c7d7deea53ab6615d470272f621ccbc9799/capsule_616x353_alt_assets_0_schinese.jpg?t=1791359026" alt="" aria-hidden="true">
+        <div class="top-grid"><a class="top-card" href="#">
+        <span class="top-art"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3493540/a3825c7d7deea53ab6615d470272f621ccbc9799/capsule_616x353_alt_assets_0_schinese.jpg?t=1791359026" alt="Transport Fever 3" loading="lazy"><span class="badge">现已推出</span></span>
+        <span class="price">¥ 19,800</span>
+      </a>
+<a class="top-card" href="#">
+        <span class="top-art"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4019220/a9333580930faa58b00342f99ab4a7ce971b4256/capsule_616x353_schinese.jpg?t=1792401675" alt="针影裁梦" loading="lazy"></span>
+        <span class="price">¥ 5,900</span>
+      </a>
+<a class="top-card" href="#">
+        <span class="top-art"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3569420/66b0ccaaaedaf13efd844e172e18d18be4e3a9cd/capsule_616x353_schinese.jpg?t=1792082632" alt="链兽角斗" loading="lazy"></span>
+        <span class="price">¥ 5,135</span>
+      </a>
+<a class="top-card" href="#">
+        <span class="top-art"><img src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1912410/86cbba83c1aaffa0b0efa4197ce29c2264ea9dc2/header.jpg?t=1791536987" alt="Minecraft Dungeons II" loading="lazy"></span>
+        <span class="price">¥ 4,730</span>
+      </a></div>
+        <div class="top-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- 低于 ¥1,000 ---------- -->
+  <section class="section" aria-labelledby="under-title">
+    <div class="wrap">
+      <div class="under-head">
+        <h2 id="under-title">低于 ¥ 1,000</h2>
+        <span class="label">查看更多：</span>
+        <a class="btn-mini" href="#">低于 ¥ 1,000</a>
+        <a class="btn-mini" href="#">低于 ¥ 500</a>
+      </div>
+      <div class="under-row"><a class="under-card" href="https://store.steampowered.com/app/4835610/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4835610/425e3f4e6edfed8bb5716996633a8ad9580301cd/capsule_616x353.jpg?t=1792400514" alt="Cielvia-Inherited By Defeat-" loading="lazy">
+        <span class="under-bar"><span class="pct">-15%</span><span class="old">¥ 1,150</span><span class="new">¥ 977</span></span>
+      </a>
+<a class="under-card" href="https://store.steampowered.com/app/3883570/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3883570/53bd99da97af739ef947aed718562aa37b417ca8/capsule_616x353_schinese.jpg?t=1792307731" alt="勇敢者之试炼 : Invokyr" loading="lazy">
+        <span class="under-bar"><span class="pct">-25%</span><span class="old">¥ 1,200</span><span class="new">¥ 900</span></span>
+      </a>
+<a class="under-card" href="https://store.steampowered.com/app/4001890/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4001890/c5ccd85d2910a21019adb2581011ac186741d030/capsule_616x353.jpg?t=1788788717" alt="渔力全开" loading="lazy">
+        <!-- 这一项没有折扣，pct 和 old 留空 -->
+        <span class="under-bar"><span class="pct"></span><span class="old"></span><span class="new">¥ 880</span></span>
+      </a>
+<a class="under-card" href="https://store.steampowered.com/app/3755350/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3755350/f7a0331ea8d60787bd7269c8903e9d02c0db76c3/capsule_616x353_schinese.jpg?t=1792123557" alt="爱丽丝与彼岸" loading="lazy">
+        <span class="under-bar"><span class="pct">-10%</span><span class="old">¥ 1,050</span><span class="new">¥ 945</span></span>
+      </a>
+<a class="under-card" href="https://store.steampowered.com/app/5228920/">
+        <img src="https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5228920/be37a62a3c574086f8b69b5497cd9d8ff9d4e769/capsule_616x353.jpg?t=1792140551" alt="Brick by Brick: Tidy Up the Small Town!" loading="lazy">
+        <span class="under-bar"><span class="pct">-38%</span><span class="old">¥ 1,050</span><span class="new">¥ 651</span></span>
+      </a></div>
+      <div class="under-dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+</main>
+
+<!-- ---------- 页脚 ---------- -->
+<footer>
+  <div class="wrap">
+    <div class="footer-main">
+      <!-- 左侧品牌区：Logo + 版权 + 社交图标 -->
+      <div class="footer-brand">
+        <div class="brand">
+          <img class="steam" src="https://store.akamai.steamstatic.com/public/shared/images/header/logo_steam.svg?t=962016" alt="Steam">
+          <img class="valve" src="https://store.akamai.steamstatic.com/public/images/footerLogo_valve_new.png" alt="VALVE">
+        </div>
+        <p>© 2026 Valve Corporation. 保留所有权利。所有商标均为其在美国及其他国家/地区各自所有者所有。所有的价格均已包含增值税（如适用）。</p>
+        <div class="socials">
+          <a href="#" aria-label="YouTube"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 23.5 12 31 31 0 0 0 23 7.2zM9.7 15.3V8.7l6 3.3z"/></svg></a>
+          <a href="#" aria-label="X"><svg viewBox="0 0 24 24"><path d="M3.2 3h5.1l4.1 5.5L17.2 3H21l-6.7 7.8L21.5 21h-5.1l-4.5-6-5.2 6H3l7.1-8.2z"/></svg></a>
+          <a href="#" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.3-1.5 1.6-1.5h1.7V4.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.2v2.2H7.7V14h2.7v8z"/></svg></a>
+          <a href="#" aria-label="Discord"><svg viewBox="0 0 24 24"><path d="M19.3 5.4A16.7 16.7 0 0 0 15.2 4l-.2.4c1.5.4 2.6 1 3.6 1.7A13 13 0 0 0 12 5.4c-2.5 0-4.6.5-6.6 1.6 1-.7 2.2-1.3 3.6-1.7L8.8 4a16.7 16.7 0 0 0-4.1 1.4C2.2 9.4 1.5 13.3 1.8 17c1.7 1.3 3.4 2 5 2.5l1-1.5c-.7-.3-1.4-.6-2.1-1.1l.5-.4c3.7 1.8 8 1.8 11.6 0l.5.4c-.7.5-1.4.8-2.1 1.1l1 1.5c1.6-.5 3.3-1.2 5-2.5.3-3.7-.4-7.6-2.9-11.6zM8.7 14.8c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg></a>
+        </div>
+      </div>
+      <!-- 右侧 4 列链接：Steam / Valve / 法律 / 更多 -->
+      <div class="fcol"><h4>Steam</h4><a href="#">关于 Steam</a><a href="#">Steam 订户协议</a><a href="#">Steamworks</a><a href="#">Steam 分销</a><a href="#">礼物卡</a><a href="#">Steam 硬件</a></div>
+      <div class="fcol"><h4>Valve</h4><a href="#">关于 Valve</a><a href="#">工作机会</a><a href="#">硬件</a><a href="#">回收</a></div>
+      <div class="fcol"><h4>法律信息</h4><a href="#">隐私</a><a href="#">无障碍</a><a href="#">通知与政策</a><a href="#">Cookie</a><a href="#">退款</a></div>
+      <div class="fcol"><h4>更多</h4><a href="#">下载 Steam</a><a href="#">下载手机应用</a><a href="#">联系客服</a><a href="#">我的帐户</a></div>
+    </div>
+    <div class="footer-bottom"><span>所有价格均以日元计算，仅用于静态设计演示。</span><span>本页面仅用于学习与展示，文字与图片版权归 Valve 所有。</span></div>
+  </div>
+</footer>
+</body>
+</html>
